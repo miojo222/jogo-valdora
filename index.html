@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Valdora: Edição Realista — Suas Escolhas Definem o Mundo</title>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=MedievalSharp&family=Roboto:wght@400;700&display=swap');
+    html,body { height:100%; margin:0; font-family:'Roboto',sans-serif; background:#000; color:#fff; overflow: hidden; }
+    #game-container { position:relative; width:100%; height:100vh; background-color: #000; background-size: cover; background-position: center; background-repeat: no-repeat; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; transition:background-image 1s ease-in-out; }
+    #image-loader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 105; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(5px); transition: opacity 0.5s; }
+    #text-balloon-container { display: flex; align-items: center; justify-content: center; width: 100%; }
+    #text-balloon { background:rgba(0,0,0,0.85); padding:22px; margin:20px; border-radius:14px; border:2px solid #a89a7e; max-width:900px; width:86%; box-shadow:0 0 20px rgba(255,223,150,0.35); font-size:1.15rem; line-height:1.6; text-align:left; z-index: 6; }
+    #text-balloon .speaker { font-family:'MedievalSharp',cursive; color:#ffd700; display:block; font-size:1.25rem; margin-bottom:8px; }
+    #btn-tts { background: transparent; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; margin-left: -15px; margin-right: 10px; opacity: 0.7; transition: opacity 0.2s; }
+    #btn-tts:hover { opacity: 1; }
+    #btn-tts.loading { animation: spin 1s linear infinite; }
+    #choices { display:flex; flex-direction:column; gap:12px; margin-bottom:36px; width:86%; max-width:900px; z-index: 6; }
+    .choice-button { background:#4a3c2a; color:#e0d1b0; border:2px solid #a89a7e; padding:12px 16px; border-radius:10px; cursor:pointer; font-family:'MedievalSharp',cursive; font-size:1.05rem; text-align:left; transition:transform .12s, background .12s; }
+    .choice-button:hover { transform:scale(1.02); background:#6d583f; }
+    .choice-button:disabled { background:#333; color:#888; cursor:not-allowed; }
+    #title-screen { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.9); z-index:10; padding: 20px; text-align: center; }
+    #title-screen h1{ font-family:'MedievalSharp',cursive; color:#ffd700; font-size:clamp(2.5rem, 10vw, 4rem); margin:0 0 6px 0; text-shadow:2px 2px 8px #000;}
+    #title-screen h2{ font-size:clamp(1rem, 4vw, 1.2rem); font-weight:400; margin:0 0 20px 0;}
+    #start-button{ background:#6d583f; color:#e0d1b0; border:2px solid #a89a7e; padding:14px 30px; border-radius:10px; font-family:'MedievalSharp',cursive; font-size:1.2rem; cursor:pointer;}
+    #hud { position:absolute; top:12px; right:12px; display:flex; flex-wrap: wrap; justify-content: flex-end; gap:8px; z-index:15; max-width: 300px; }
+    .hud-btn { background:rgba(0,0,0,0.5); border:1px solid #666; padding:8px 10px; border-radius:8px; cursor:pointer; color:#fff; font-size:0.95rem; }
+    #status-panel { position:absolute; left:12px; top:12px; background:rgba(0,0,0,0.7); padding:12px; border-radius:10px; border:1px solid #333; max-width:320px; display:none; z-index:20; }
+    #status-panel h3{ margin:0 0 6px 0; font-size:1rem; color:#ffd700; font-family:'MedievalSharp',cursive;}
+    #status-panel p{ margin:6px 0; font-size:0.95rem; }
+    #relations-list div { margin-bottom: 5px; }
+    #flags-list { margin-top: 10px; }
+    #flags-list h4 { font-family:'MedievalSharp',cursive; color:#ffd700; margin: 10px 0 5px 0; font-size: 0.9rem; }
+    #flags-list ul { list-style-type: none; padding-left: 0; margin: 0; }
+    #flags-list li { font-size: 0.85rem; color: #ccc; }
+    footer { position: absolute; bottom:6px; left:12px; color:#ccc; font-size:0.85rem; z-index: 6; }
+    .loader { border: 8px solid #f3f3f3; border-radius: 50%; border-top: 8px solid #6d583f; width: 50px; height: 50px; animation: spin 1s linear infinite; }
+    #story-loader { display: none; margin-bottom: 20px; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    
+    /* Modal Styles */
+    .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 100; display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+    .modal-content { background: #1a140f; border: 2px solid #a89a7e; border-radius: 15px; max-width: 700px; width: 90%; max-height: 85vh; padding: 30px; box-shadow: 0 0 30px rgba(255,223,150,0.4); display: flex; flex-direction: column; text-align: center; }
+    .modal-content p { margin: 0 0 20px 0; line-height: 1.6; }
+    .modal-controls { display: flex; justify-content: center; gap: 15px; }
+    #journal-text, #lore-answer { flex-grow: 1; overflow-y: auto; line-height: 1.7; font-family: 'Georgia', serif; font-size: 1.1rem; color: #e0d1b0; white-space: pre-wrap; text-align: left; }
+    #journal-text h3, #lore-modal h3 { font-family: 'MedievalSharp', cursive; color: #ffd700; text-align: center; margin-top: 0; }
+    #journal-controls, #lore-controls { text-align: center; margin-top: 20px; flex-shrink: 0; }
+    #lore-keywords button { margin: 5px; }
+    #lore-question-form { display: flex; margin-top: 15px; gap: 10px; }
+    #lore-question-input { flex-grow: 1; background: #333; border: 1px solid #a89a7e; color: #fff; padding: 8px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<div id="game-container">
+    <div id="image-loader" style="display: none;"><div class="loader"></div></div>
+
+    <div id="title-screen">
+        <h1>Valdora: Edição Realista</h1>
+        <h2>Suas Escolhas Definem o Mundo</h2>
+        <button id="start-button">Iniciar Aventura</button>
+        <p style="margin-top:20px; color:#ddd; max-width:600px; text-align:center;">Cada escolha molda seu destino. Cada ação tem um preço.</p>
+    </div>
+
+    <div id="hud">
+        <button class="hud-btn" id="btn-analyze">✨ Analisar Situação</button>
+        <button class="hud-btn" id="btn-ask-lore">✨ Mestre</button>
+        <button class="hud-btn" id="btn-journal">Diário</button>
+        <button class="hud-btn" id="btn-status">Status</button>
+        <button class="hud-btn" id="btn-restart">Reiniciar</button>
+    </div>
+
+    <div id="status-panel">
+        <h3>Status de Suzanne</h3>
+        <p id="stat-morality">Moralidade: 0</p>
+        <p><strong>Relações:</strong></p>
+        <div id="relations-list"></div>
+        <div id="flags-list">
+            <h4>Eventos Cruciais</h4>
+            <ul id="flags-ul"><li>Nenhum evento marcante ainda.</li></ul>
+        </div>
+    </div>
+
+    <div id="text-balloon-container">
+        <button id="btn-tts" title="Ouvir narração">🔊</button>
+        <div id="text-balloon" style="visibility:hidden;"><p id="game-text"></p></div>
+    </div>
+    
+    <div class="loader" id="story-loader"></div>
+    <div id="choices" style="visibility:hidden;"></div>
+    <footer>Salvo automaticamente no seu navegador.</footer>
+</div>
+
+<!-- Modals -->
+<div id="journal-modal" class="modal"><div class="modal-content"><div id="journal-text"><h3>Diário de Suzanne</h3><p>O diário está vazio...</p></div><div id="journal-controls"><button class="choice-button" id="btn-generate-journal">✨ Gerar Entrada da Alma</button><button class="choice-button" id="btn-close-journal" style="margin-top: 10px;">Fechar</button></div></div></div>
+<div id="lore-modal" class="modal"><div class="modal-content"><h3>Pergunte ao Mestre</h3><p>Clique em um tópico ou faça sua pergunta.</p><div id="lore-keywords"></div><form id="lore-question-form"><input type="text" id="lore-question-input" placeholder="Quem é o Culto das Sombras?"><button type="submit" class="choice-button">Enviar</button></form><hr style="border-color: #a89a7e; width: 100%; margin: 20px 0;"><div id="lore-answer"><p>Aguardando...</p></div><div id="lore-controls"><button class="choice-button" id="btn-close-lore">Fechar</button></div></div></div>
+<div id="confirmation-modal" class="modal"><div class="modal-content" style="max-width: 450px;"><p id="confirmation-text">Tem certeza?</p><div class="modal-controls"><button class="choice-button" id="btn-confirm-yes">Sim</button><button class="choice-button" id="btn-confirm-no">Não</button></div></div></div>
+
+<audio id="tts-audio" style="display: none;"></audio>
+
+<script>
+// ---------- API CONFIGURATION ----------
+const API_KEY = '';
+const TEXT_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+const IMAGE_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${API_KEY}`;
+const TTS_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${API_KEY}`;
+
+// ---------- GAME STATE ----------
+const defaultState = {
+    currentScene: 'start',
+    morality: 0,
+    relations: {
+        Kael: { trust: 0, romance: 0, status: 'unknown' },
+        Alaric: { trust: 0, romance: 0, status: 'unknown' },
+        Mira: { trust: 0, romance: 0, status: 'unknown' },
+        Lyra: { trust: 0, romance: 0, status: 'unknown' },
+        Ancia: { trust: 0, romance: 0, status: 'unknown' }
+    },
+    flags: {},
+    history: [],
+};
+
+function loadState() {
+    const s = localStorage.getItem('valdora_epic_state');
+    return s ? JSON.parse(s) : JSON.parse(JSON.stringify(defaultState));
+}
+function saveState() {
+    localStorage.setItem('valdora_epic_state', JSON.stringify(state));
+}
+let state = loadState();
+
+// ---------- UI ELEMENTS ----------
+const ui = {
+    gameContainer: document.getElementById('game-container'),
+    gameText: document.getElementById('game-text'),
+    choices: document.getElementById('choices'),
+    textBalloon: document.getElementById('text-balloon'),
+    titleScreen: document.getElementById('title-screen'),
+    startButton: document.getElementById('start-button'),
+    storyLoader: document.getElementById('story-loader'),
+    imageLoader: document.getElementById('image-loader'),
+    btnTts: document.getElementById('btn-tts'),
+    ttsAudio: document.getElementById('tts-audio'),
+    statusPanel: document.getElementById('status-panel'),
+    statMorality: document.getElementById('stat-morality'),
+    relationsList: document.getElementById('relations-list'),
+    flagsList: document.getElementById('flags-ul'),
+    journalModal: document.getElementById('journal-modal'),
+    loreModal: document.getElementById('lore-modal'),
+    confirmationModal: document.getElementById('confirmation-modal'),
+};
+
+// ---------- EVENT LISTENERS ----------
+document.getElementById('btn-status').addEventListener('click', () => { ui.statusPanel.style.display = ui.statusPanel.style.display === 'none' ? 'block' : 'none'; });
+document.getElementById('btn-restart').addEventListener('click', () => showConfirmation('Reiniciar a aventura? Todo o progresso será perdido.', () => {
+    localStorage.removeItem('valdora_epic_state');
+    location.reload();
+}));
+ui.startButton.addEventListener('click', () => {
+    if (state.currentScene !== 'start' && state.history.length > 0) {
+        showConfirmation('Deseja continuar sua jornada?', () => showGameScreen(state.currentScene), () => startNewGame());
+    } else {
+        startNewGame();
+    }
+});
+document.getElementById('btn-journal').addEventListener('click', () => ui.journalModal.style.display = 'flex');
+document.getElementById('btn-close-journal').addEventListener('click', () => ui.journalModal.style.display = 'none');
+document.getElementById('btn-generate-journal').addEventListener('click', generateJournalEntry);
+document.getElementById('btn-ask-lore').addEventListener('click', openLoreModal);
+document.getElementById('btn-close-lore').addEventListener('click', () => ui.loreModal.style.display = 'none');
+document.getElementById('lore-question-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = document.getElementById('lore-question-input');
+    if (input.value) { getLoreAnswer(input.value); input.value = ''; }
+});
+document.getElementById('btn-confirm-no').addEventListener('click', () => ui.confirmationModal.style.display = 'none');
+let confirmCallback = null;
+document.getElementById('btn-confirm-yes').addEventListener('click', () => {
+    ui.confirmationModal.style.display = 'none';
+    if (confirmCallback) confirmCallback();
+    confirmCallback = null;
+});
+ui.btnTts.addEventListener('click', () => {
+    const textToSpeak = ui.gameText.innerHTML;
+    if (textToSpeak && !ui.btnTts.classList.contains('loading')) generateSpeech(textToSpeak);
+});
+document.getElementById('btn-analyze').addEventListener('click', analyzeSituation);
+
+// ---------- GAME LOGIC ----------
+function showGameScreen(sceneKey) {
+    ui.titleScreen.style.display = 'none';
+    ui.textBalloon.style.visibility = 'visible';
+    ui.choices.style.visibility = 'visible';
+    showScene(sceneKey);
+}
+
+function startNewGame() {
+    state = JSON.parse(JSON.stringify(defaultState));
+    updateState({});
+    showGameScreen('start');
+}
+
+function showConfirmation(message, onYes, onNo = () => {}) {
+    document.getElementById('confirmation-text').innerText = message;
+    ui.confirmationModal.style.display = 'flex';
+    confirmCallback = onYes;
+    document.getElementById('btn-confirm-no').onclick = () => { ui.confirmationModal.style.display = 'none'; onNo(); };
+}
+
+function updateState(effects = {}) {
+    if (effects.morality) state.morality += effects.morality;
+    if (effects.relations) {
+        for (const char in effects.relations) {
+            if (!state.relations[char]) state.relations[char] = { trust: 0, romance: 0, status: 'unknown' };
+            for (const key in effects.relations[char]) {
+                state.relations[char][key] += effects.relations[char][key];
+            }
+        }
+    }
+    if (effects.flags) {
+        for (const flag in effects.flags) {
+            state.flags[flag] = effects.flags[flag];
+        }
+    }
+    if (effects.goto) state.currentScene = effects.goto;
+    saveState();
+    renderStatus();
+}
+
+function renderStatus() {
+    ui.statMorality.innerText = `Moralidade: ${state.morality}`;
+    ui.relationsList.innerHTML = Object.entries(state.relations)
+        .filter(([, data]) => data.status !== 'unknown')
+        .map(([name, data]) => `<div><strong>${name}:</strong> Conf. ${data.trust} / Rom. ${data.romance}</div>`)
+        .join('');
+    
+    const activeFlags = Object.entries(state.flags).filter(([, val]) => val === true);
+    if (activeFlags.length > 0) {
+        ui.flagsList.innerHTML = activeFlags.map(([key]) => `<li>${flagDescriptions[key] || key}</li>`).join('');
+    } else {
+        ui.flagsList.innerHTML = '<li>Nenhum evento marcante ainda.</li>';
+    }
+}
+
+const flagDescriptions = {
+    prophecy_accepted: "Você aceitou o fardo da profecia.",
+    prophecy_denied: "Você tentou negar seu destino.",
+    kael_trusted: "Você confiou em Kael desde o início.",
+    kael_distrusted: "Você desconfiou de Kael.",
+    village_abandoned: "Você abandonou sua vila no momento de necessidade.",
+    lyra_freed: "Você libertou a ladra, Lyra.",
+    lyra_jailed: "Você mandou Lyra para as masmorras.",
+    lyra_ally: "Lyra se juntou ao seu grupo.",
+    mira_deal: "Você aceitou o conhecimento proibido de Mira.",
+    mira_refused: "Você recusou a oferta sombria de Mira.",
+};
+
+// ---------- STORY STRUCTURE ----------
+const story = {
+    // CHAPTER 1: O CHAMADO
+    start: {
+        title: "Capítulo 1 – O Chamado",
+        image_prompt: "fantasy medieval bedroom, moonlight through window, slightly realistic anime style, warm shadows, female character with green-streaked hair lying in bed, tattoos of ancient runes on skin, fantasy atmosphere",
+        text: '<span class="speaker">(NARRADOR)</span>Você sonha com uma floresta dourada e uma voz suave chama seu nome... até que um grito distante rompe a quietude da noite.',
+        choices: [
+            { text: 'Ignorar. Deve ser apenas o vento.', effects: { goto: 'ignoreScream' } },
+            { text: 'Levantar e olhar pela janela.', effects: { goto: 'windowPeek' } }
+        ]
+    },
+    ignoreScream: {
+        image_prompt: 'The same young woman in bed, pulling the blankets over her head, but with a disturbed expression. The room seems darker, more oppressive. semi-realistic anime style.',
+        text: '<span class="speaker">(NARRADOR)</span>Você se vira, tentando recapturar o sonho dourado. Mas o grito é seguido por mais, e logo o som de sinos de alarme ecoa pela vila. Algo está muito errado.',
+        choices: [
+            { text: 'Levantar-se apressadamente e se vestir.', effects: { goto: 'villageCall' } },
+            { text: 'Trancar a porta e se esconder.', effects: { morality: -5, goto: 'hide_and_burn' } }
+        ]
+    },
+    windowPeek: {
+        image_prompt: 'A young woman with green-streaked hair looking out a window at her medieval village, where distant torches are moving frantically. semi-realistic anime style.',
+        text: '<span class="speaker">(NARRADOR)</span>Da sua janela, você vê tochas correndo em direção à praça. Gritos abafados chegam até você. Antes que possa pensar, batidas violentas soam na sua porta.',
+        choices: [
+            { text: 'Abrir a porta.', effects: { goto: 'villageCall' } },
+            { text: 'Perguntar quem é antes de abrir.', effects: { goto: 'villageCall' } }
+        ]
+    },
+    villageCall: {
+        image_prompt: "A frantic city guard with a torch in hand, banging desperately on the door of a wooden house. The night is dark and the village behind him is in chaos. semi-realistic anime style.",
+        text: '<span class="speaker">(GUARDA)</span>Suzanne! Rápido! A Anciã a convoca na praça! O Rei...',
+        choices: [
+            { text: 'Correr com o guarda imediatamente.', effects: { goto: 'square' } },
+            { text: 'Pegar sua adaga primeiro. Nunca se sabe.', effects: { goto: 'square' } },
+            { text: '"Não me envolvo nisso." Bater a porta na cara dele.', effects: { morality: -10, relations: { Ancia: {trust: -5} }, flags: {village_abandoned: true}, goto: 'hide_and_burn' } }
+        ]
+    },
+    hide_and_burn: {
+        title: "FIM DE JOGO",
+        image_prompt: "The interior of a burning wooden house, smoke filling the room, the silhouette of a person cowering in the corner as flames engulf the door. Tragic, dark fantasy art.",
+        text: '<span class="speaker">(NARRADOR)</span>Você escolheu a si mesma acima de tudo. Enquanto se encolhe no escuro, o cheiro de fumaça se torna sufocante. O fogo que consome sua vila chega à sua porta. Sua história termina aqui, em cinzas e arrependimento. O destino de Valdora foi selado pela sua inação.',
+        choices: [ { text: 'Começar de novo.', postAction: 'resetAll' } ]
+    },
+    square: {
+        image_prompt: "In a chaotic medieval square, a wise old woman (Ancia) stands over a covered body. A cynical, leather-clad woman with a shortbow (Lyra) is being held by guards nearby. The protagonist arrives.",
+        text: '<span class="speaker">(ANCIÃ)</span>Suzanne, finalmente. O Rei foi assassinado com magia sombria. E esta... ladra, foi encontrada perto do corpo.',
+        choices: [
+            { text: 'Aproximar-se do corpo do Rei.', effects: { goto: 'inspectBody' } },
+            { text: 'Encarar a ladra. "O que você viu?"', effects: { relations: { Lyra: {trust: 1, status: 'met'} }, goto: 'interrogateLyra' } },
+            { text: 'Focar na Anciã. "O que isso tem a ver comigo?"', effects: { relations: { Ancia: {trust: -1, status: 'met'} }, goto: 'anciaProphecy' } }
+        ]
+    },
+    inspectBody: {
+        image_prompt: "Close up on a dead king's hand, a faint dark magical residue evaporating from his skin. The protagonist looks on with a mix of fear and determination. Dark fantasy art.",
+        text: '<span class="speaker">(NARRADOR)</span>Você levanta o lençol. O Rei está pálido, mas não há feridas visíveis. Apenas uma fina fumaça negra que se dissipa de sua pele ao toque. É uma magia que você nunca viu, mas que ressoa com algo profundo dentro de você.',
+        choices: [
+            { text: 'Recuar, assustada.', effects: { goto: 'anciaProphecy' } },
+            { text: 'Tentar sentir a energia mágica.', effects: { morality: 1, goto: 'anciaProphecy' } }
+        ]
+    },
+    interrogateLyra: {
+        image_prompt: "Close-up on a cynical female rogue (Lyra) with sharp eyes, smirking at the protagonist while being held by guards. semi-realistic anime fantasy style.",
+        text: '<span class="speaker">(LYRA)</span>"Eu? Vi sombras dançando e um monte de guardas incompetentes. Eu não matei o velho, só estava... aliviando os bolsos dele de um peso desnecessário. Um trabalho honesto."',
+        choices: [
+            { text: '"Soltem-na. Ela sabe mais do que diz."', effects: { morality: 1, relations: { Lyra: {trust: 3} }, flags: {lyra_freed: true}, goto: 'anciaProphecy' } },
+            { text: '"Levem-na para as masmorras. Extraiam a verdade."', effects: { morality: -2, relations: { Lyra: {trust: -5} }, flags: {lyra_jailed: true}, goto: 'anciaProphecy' } },
+            { text: 'Ignorá-la. Ela é só uma distração.', effects: { goto: 'anciaProphecy' } }
+        ]
+    },
+    anciaProphecy: {
+        image_prompt: 'Close-up on the wise elder Ancia, her eyes filled with grave importance as she speaks to the protagonist in the chaotic square.',
+        text: '<span class="speaker">(ANCIÃ)</span>Sua linhagem, as runas em sua pele... Elas não são uma maldição, são uma herança. Uma antiga profecia fala da sua vinda para enfrentar a Escuridão. Você deve salvar Valdora, ou tudo que conhecemos se tornará pó.',
+        choices: [
+            { text: '"Eu aceito esse fardo."', effects: { morality: 2, flags: {prophecy_accepted: true}, goto: 'mysteriousPartner' } },
+            { text: '"Isso é loucura. Sou apenas uma órfã."', effects: { morality: -1, flags: {prophecy_denied: true}, goto: 'mysteriousPartner' } },
+            { text: '"Profecias são histórias para assustar crianças."', effects: { relations: { Ancia: {trust: -2} }, goto: 'mysteriousPartner' } }
+        ]
+    },
+    mysteriousPartner: {
+        image_prompt: "A tall, enigmatic fae warrior (Kael) with golden eyes and light armor emerges from the shadows of the square, his gaze fixed on the protagonist. semi-realistic anime style.",
+        text: '<span class="speaker">(KAEL)</span>"Loucura ou não, você precisa de ajuda. A Anciã fala a verdade. As sombras que mataram o Rei virão atrás de você. Meu nome é Kael. Venha comigo se quiser viver."',
+        choices: [
+            { text: '"Eu confio em você."', effects: { relations: { Kael: {trust: 2, status: 'met'} }, flags: {kael_trusted: true}, goto: 'firstPower' } },
+            { text: '"Por que eu deveria confiar em um estranho que surge das sombras?"', effects: { relations: { Kael: {trust: -2, status: 'met'} }, flags: {kael_distrusted: true}, goto: 'firstPower' } },
+            { text: '[Olhar para Lyra] "E ela? Ela vem conosco?"', condition: () => state.flags.lyra_freed === true, effects: { goto: 'bringLyra' } }
+        ]
+    },
+    bringLyra: {
+        image_prompt: "The fae warrior Kael gives a disdainful look towards the rogue Lyra, who just shrugs with a smirk. The protagonist is in the middle, making a decision.",
+        text: '<span class="speaker">(KAEL)</span>"Essa ladra? Ela só trará problemas. É um peso morto." <br><span class="speaker">(LYRA)</span>"Ei, eu sei me virar. Talvez melhor que o orelhudo aqui. E eu conheço os becos e segredos que ele nem sonha que existem."',
+        choices: [
+            { text: '"Ela vem. Preciso de toda ajuda que puder conseguir."', effects: { relations: { Lyra: {trust: 2}, Kael: {trust: -1} }, flags: {lyra_ally: true}, goto: 'firstPower' } },
+            { text: '"Kael tem razão. É arriscado demais."', effects: { relations: { Lyra: {trust: -2}, Kael: {trust: 1} }, goto: 'firstPower' } }
+        ]
+    },
+     firstPower: {
+        image_prompt: "female mage, hair with two green front streaks, tattoos glowing with intense green light, energy crackling in her hands, the night sky swirling above. semi-realistic anime style.",
+        text: '<span class="speaker">(NARRADOR)</span>Uma onda de pânico e poder percorre você. As tatuagens em sua pele queimam com uma luz esverdeada, e uma energia crepitante flui de suas mãos, respondendo ao caos do seu destino.',
+        choices: [ { text: 'Fim do Capítulo 1. Iniciar o Capítulo 2.', effects: { goto: 'chapter2_start' } } ]
+    },
+
+    // CHAPTER 2: A FLORESTA DOS SUSSURROS
+    chapter2_start: {
+        title: "Capítulo 2: A Floresta dos Sussurros",
+        image_prompt: "A group of adventurers (female mage, male fae warrior, maybe a female rogue) stand at the edge of a dark, misty forest with glowing mushrooms and ancient, twisted trees. Fantasy art, cinematic.",
+        text: '<span class="speaker">(NARRADOR)</span>A Anciã os instrui a buscar o Oráculo da Montanha Gélida, a única que pode revelar a natureza do inimigo. A jornada começa pela perigosa Floresta dos Sussurros.',
+        choices: [
+            { text: 'Seguir pela trilha principal, mais rápida, porém mais exposta.', effects: { goto: 'chap2_mainPath' } },
+            { text: 'Pegar um atalho por uma gruta escura, mais seguro, porém mais lento.', effects: { goto: 'chap2_cavePath' } },
+            { text: 'Perguntar a Kael, o Fae, qual caminho ele sugere.', condition: () => state.relations.Kael.status === 'met', effects: { goto: 'chap2_askKael' } }
+        ]
+    },
+    chap2_askKael: {
+        image_prompt: "The fae warrior Kael closes his eyes, placing a hand on an ancient, moss-covered tree, sensing the forest's secrets. The female mage and rogue watch him. semi-realistic anime style.",
+        text: '<span class="speaker">(KAEL)</span>"A floresta está doente. A trilha principal fede a aço e magia sombria. A gruta... é antiga e profunda. É o caminho mais lento, mas o mais puro. A floresta nos respeitará se a respeitarmos."',
+        choices: [
+            { text: 'Confiar em seu instinto. Pegar a gruta.', effects: { relations: { Kael: {trust: 2} }, goto: 'chap2_cavePath' } },
+            { text: 'Ignorar o aviso. A velocidade é essencial.', effects: { relations: { Kael: {trust: -2} }, goto: 'chap2_mainPath' } }
+        ]
+    },
+    chap2_mainPath: {
+        image_prompt: "A female mage is surrounded by shadowy, thorny vines that erupt from the ground, glowing with a sickly purple light. Her allies are trying to fight them off. Dynamic fantasy art.",
+        text: '<span class="speaker">(NARRADOR)</span>A trilha parece tranquila, até que o chão irrompe. Vinhas negras e espinhosas, pulsando com uma luz doentia, se enrolam em seus tornozelos. É uma armadilha do Culto!',
+        choices: [
+            { text: 'Liberar uma onda de poder rúnico para queimar as vinhas.', effects: { morality: 1, goto: 'chap2_fightEnd' } },
+            { text: 'Focar em libertar seus aliados primeiro.', effects: { morality: 2, relations: { Kael: {trust: 1}, Lyra: {trust: 1} }, goto: 'chap2_fightEnd' } },
+            { text: '[Sacrifício] Usar seu próprio sangue para sobrecarregar as runas e destruir tudo.', effects: { morality: -5, goto: 'chap2_sacrifice' } }
+        ]
+    },
+    chap2_cavePath: {
+        image_prompt: "Inside a dark cave, the adventurers find ancient, glowing runes on the wall depicting a celestial war between light and shadow figures. The runes pulse softly. Mystical fantasy art.",
+        text: '<span class="speaker">(NARRADOR)</span>Dentro da gruta silenciosa, vocês encontram uma câmara escondida. As paredes estão cobertas por runas antigas, mais velhas que qualquer coisa que você já viu. Elas contam a história de uma guerra celestial, de um Deus Adormecido e daqueles que o selaram.',
+        choices: [
+            { text: 'Tocar as runas, tentando absorver o conhecimento.', effects: { goto: 'chap2_runeTouch' } },
+            { text: 'Estudá-las à distância, com cautela.', effects: { relations: { Kael: {trust: 1} }, goto: 'chap2_fightEnd' } },
+            { text: 'Ignorá-las. É uma distração do objetivo principal.', effects: { relations: { Lyra: {trust: 1} }, goto: 'chap2_fightEnd' } }
+        ]
+    },
+    chap2_runeTouch: {
+        image_prompt: "The female mage touches glowing ancient runes on a cave wall, her own tattoos flaring up in response as visions flash through her mind. Intense, magical fantasy art.",
+        text: '<span class="speaker">(NARRADOR)</span>Ao tocar as runas, uma torrente de imagens e vozes invade sua mente. Você vê o Deus Adormecido, uma entidade de pura escuridão, e os sete heróis que o prenderam. A dor e o poder da visão a deixam exausta, mas com um novo entendimento de seu inimigo.',
+        choices: [
+            { text: 'Compartilhar a visão com seus companheiros.', effects: { relations: { Kael: {trust: 1}, Lyra: {trust: 1} }, goto: 'chap2_fightEnd' } },
+            { text: 'Guardar o conhecimento para si mesma.', effects: { morality: -1, goto: 'chap2_fightEnd' } }
+        ]
+    },
+    chap2_sacrifice: {
+        title: "FIM DE JOGO",
+        image_prompt: "A female mage lies unconscious on the forest floor, surrounded by the withered remains of magical vines, as her horrified companions rush to her side. Tragic fantasy art.",
+        text: '<span class="speaker">(NARRADOR)</span>Você canaliza sua própria força vital nas runas. Uma explosão de luz verde aniquila as vinhas, mas o custo é alto demais. Sua energia se esvai e você desaba, sua chama se apagando na floresta escura. Seus aliados, agora livres, não podem fazer nada além de assistir ao seu sacrifício em vão.',
+        choices: [ { text: 'Tentar de outra forma.', postAction: 'resetAll' } ]
+    },
+    chap2_fightEnd: {
+        image_prompt: "The edge of a dark forest opening up to a snowy mountain range under a starry sky. The adventurers look towards the mountains, weary but resolute. Epic fantasy landscape.",
+        text: '<span class="speaker">(NARRADOR)</span>Após superarem o desafio da floresta, vocês finalmente emergem. Diante de vocês, as imponentes Montanhas Gélidas se erguem contra o céu noturno, o próximo passo em sua perigosa jornada.',
+        choices: [ { text: 'Fim do Capítulo 2. Iniciar o Capítulo 3.', effects: { goto: 'chapter3_start' } } ]
+    },
+    
+    // CHAPTER 3: A MONTANHA GÉLIDA
+    chapter3_start: {
+        title: "Capítulo 3: A Montanha Gélida",
+        image_prompt: "A group of adventurers climbing a treacherous, snowy mountain pass, braving a fierce blizzard. Dramatic fantasy art, sense of scale.",
+        text: '<span class="speaker">(NARRADOR)</span>A subida é árdua e o frio corta os ossos. Uma nevasca violenta ameaça engoli-los a qualquer momento, e os suprimentos estão acabando.',
+        choices: [
+            { text: 'Usar sua magia para criar um escudo de calor temporário.', effects: { goto: 'chap3_shelter' } },
+            { text: 'Confiar na resistência de Kael para guiá-los.', effects: { relations: { Kael: {trust: 1} }, goto: 'chap3_shelter' } },
+            { text: 'Sugerir que Lyra procure um caminho mais seguro.', condition: () => state.flags.lyra_ally, effects: { relations: { Lyra: {trust: 1} }, goto: 'chap3_lyraPath' } }
+        ]
+    },
+    chap3_shelter: { // Rota genérica se Lyra não estiver presente ou não for usada
+        image_prompt: "Three figures huddled together in a fierce blizzard on a mountain, their forms almost lost in the snow and wind. A sense of hopelessness.",
+        text: '<span class="speaker">(NARRADOR)</span>Vocês lutam contra a nevasca, encontrando abrigo precário atrás de uma formação rochosa. O vento uiva e o frio é implacável. A noite será longa e perigosa.',
+        choices: [ { text: 'Resistir até o amanhecer.', effects: { goto: 'chap3_oracle' } } ]
+    },
+    chap3_lyraPath: {
+        image_prompt: "A cynical rogue, Lyra, points towards a hidden cave entrance on a snowy mountainside, a confident smirk on her face.",
+        text: '<span class="speaker">(LYRA)</span>"Pode deixar. Trilhas marcadas são para amadores." Lyra desaparece na nevasca e retorna com um sorriso. "Achei uma caverna de urso-das-neves. Ele não está em casa. É arriscado, mas é quente."',
+        choices: [
+            { text: 'Confiar nela e seguir para a caverna.', effects: { relations: { Lyra: {trust: 2} }, goto: 'chap3_bearCave' } },
+            { text: '"Não vou dormir no covil de uma fera." Continuar na nevasca.', effects: { relations: { Lyra: {trust: -2} }, goto: 'chap3_blizzard' } }
+        ]
+    },
+     chap3_bearCave: {
+        image_prompt: "A cozy bear cave, lit by a warm fire. The adventurers are resting, sharing food. A moment of peace and camaraderie in a harsh environment.",
+        text: '<span class="speaker">(NARRADOR)</span>A caverna é um refúgio. Ao redor do fogo, vocês compartilham as últimas rações. É um raro momento de paz, onde as tensões diminuem e as histórias são compartilhadas. Você aprende mais sobre seus companheiros.',
+        choices: [
+            { text: 'Conversar com Kael sobre seu passado.', effects: { relations: { Kael: {trust: 1, romance: 1} }, goto: 'chap3_oracle' } },
+            { text: 'Perguntar a Lyra por que ela se tornou uma ladra.', condition: () => state.flags.lyra_ally, effects: { relations: { Lyra: {trust: 2} }, goto: 'chap3_oracle' } },
+            { text: 'Ficar em silêncio, apenas observando as chamas.', effects: { goto: 'chap3_oracle' } }
+        ]
+    },
+    chap3_blizzard: {
+        title: "FIM DE JOGO",
+        image_prompt: "Three figures huddled together in a fierce blizzard on a mountain, their forms almost lost in the snow and wind. A sense of hopelessness.",
+        text: '<span class="speaker">(NARRADOR)</span>Sua desconfiança os manteve na tempestade. O vento uiva como um lobo faminto, e o frio congela a esperança. Um a um, vocês sucumbem à montanha. A profecia morre com você, congelada e esquecida.',
+        choices: [ { text: 'Tentar de outra forma.', postAction: 'resetAll' } ]
+    },
+    chap3_oracle: {
+        image_prompt: "Inside a vast crystal cave, an ethereal, androgynous oracle made of pure light floats before the female mage. The air shimmers with magic. High fantasy art.",
+        text: '<span class="speaker">(ORÁCULO)</span>"A Herdeira das Runas... O Culto das Sombras busca despertar o Deus Adormecido. A chave para detê-los está na Cidade de Ouro, Aethel. Mas cuidado, a traição a acompanha como uma sombra, e o rosto do traidor é um que você aprenderá a confiar."',
+        choices: [
+            { text: '"Quem é o traidor?"', effects: { goto: 'chap3_vision' } },
+            { text: '"Como posso derrotar um deus?"', effects: { goto: 'chap3_vision' } }
+        ]
+    },
+    chap3_vision: {
+        image_prompt: "A female mage receiving a chaotic vision: a golden city under a black sun, a throne of shadows, and the faces of her companions flashing before her eyes. Abstract, surreal fantasy art.",
+        text: '<span class="speaker">(ORÁCULO)</span>"As respostas não podem ser dadas, apenas encontradas." O Oráculo lhe concede uma visão: a cidade dourada sob um sol negro, um trono feito de sombras, e os rostos de Kael, Lyra e outros que você ainda não conhece, todos sorrindo de forma ambígua. A visão a deixa abalada e desconfiada.',
+        choices: [ { text: 'Fim do Capítulo 3. Iniciar o Capítulo 4.', effects: { goto: 'chapter4_start' } } ]
+    },
+
+    // CHAPTER 4: A CIDADE DE OURO
+    chapter4_start: {
+        title: "Capítulo 4: A Cidade de Ouro",
+        image_prompt: "A grand, golden city with towering spires and flying banners. A charismatic prince with a charming smile greets the female mage and fae warrior at the gates. Epic architecture, fantasy.",
+        text: '<span class="speaker">(NARRADOR)</span>Vocês chegam a Aethel, a Cidade de Ouro. No portão, são recebidos pelo carismático Príncipe Alaric, sobrinho do falecido rei, e sua conselheira de olhar afiado, Mira.',
+        choices: [
+            { text: 'Ser direta e falar da ameaça do Culto.', effects: { relations: { Alaric: {trust: -1, status: 'met'}, Mira: {trust: 1, status: 'met'} }, goto: 'chap4_court' } },
+            { text: 'Ser diplomática e pedir uma audiência privada.', effects: { relations: { Alaric: {trust: 1, status: 'met'}, Mira: {status: 'met'} }, goto: 'chap4_court' } },
+            { text: 'Deixar Kael falar. Ele parece mais nobre.', effects: { relations: { Kael: {trust: 1}, Alaric: {status: 'met'}, Mira: {status: 'met'} }, goto: 'chap4_court' } }
+        ]
+    },
+     chap4_court: {
+        image_prompt: "Inside a lavish throne room, the charming Prince Alaric sits beside his sharp, intelligent advisor Mira. They listen intently to the adventurers.",
+        text: '<span class="speaker">(PRÍNCIPE ALARIC)</span>"Uma profecia e um culto das sombras... Que tempos sombrios. Minha conselheira, Mira, é uma especialista em tais assuntos arcanos. Ela irá ajudá-los. Confiem nela como eu confio."',
+        choices: [
+            { text: 'Confiar em Mira e compartilhar o que o Oráculo disse.', effects: { relations: { Mira: {trust: 2} }, goto: 'chap4_intrigue' } },
+            { text: 'Desconfiar de Mira. O Oráculo avisou sobre traição.', effects: { relations: { Mira: {trust: -2}, Alaric: {trust: 1} }, goto: 'chap4_intrigue' } },
+            { text: 'Pedir recursos e acesso à biblioteca real.', effects: { relations: { Alaric: {trust: 1} }, goto: 'chap4_library' } }
+        ]
+    },
+    chap4_intrigue: {
+        image_prompt: "A secret meeting in a dimly lit library. The royal advisor Mira offers the female mage a dark, forbidden tome of magic. A test of temptation.",
+        text: '<span class="speaker">(MIRA)</span>"Seu poder é bruto, instintivo. Para enfrentar as sombras, você precisará de conhecimento... proibido. O Oráculo lhe deu um aviso, mas eu lhe ofereço uma arma. Aceite minha tutela."',
+        choices: [
+            { text: 'Aceitar o livro e o conhecimento sombrio.', effects: { morality: -5, relations: { Mira: {trust: 3} }, flags: {mira_deal: true}, goto: 'chap4_end' } },
+            { text: 'Recusar, mantendo-se fiel aos seus princípios.', effects: { morality: 3, relations: { Mira: {trust: -3}, Kael: {trust: 1} }, flags: {mira_refused: true}, goto: 'chap4_end' } }
+        ]
+    },
+    chap4_library: {
+        image_prompt: "A vast, ancient library with towering shelves of books. Kael is examining a map while Lyra looks bored, leaning against a bookshelf.",
+        text: '<span class="speaker">(NARRADOR)</span>Alaric concede acesso à Biblioteca Real. Horas de pesquisa revelam referências a um "Santuário das Sombras" escondido sob os esgotos da cidade. É a sua primeira pista concreta.',
+        choices: [ { text: 'Preparar-se para investigar os esgotos.', effects: { goto: 'chapter5_start' } } ]
+    },
+    chap4_end: {
+        image_prompt: "The female mage looking out from a balcony over the golden city at night, feeling the weight of her decisions and the political games. Contemplative fantasy art.",
+        text: '<span class="speaker">(NARRADOR)</span>A corte é um ninho de cobras, e cada palavra é um jogo. Você sente que está sendo observada, e a visão do Oráculo sobre a traição nunca pareceu tão real. A noite em Aethel é longa e cheia de segredos.',
+        choices: [ { text: 'Fim do Capítulo 4. Iniciar o Capítulo 5.', effects: { goto: 'chapter5_start' } } ]
+    },
+
+    // CHAPTER 5: SOMBRAS NOS BECOS
+    chapter5_start: {
+        title: "Capítulo 5: Sombras nos Becos",
+        image_prompt: "The adventurers stand before a dark, grimy sewer entrance in a poverty-stricken alley of the golden city. The contrast between the city's facade and its underbelly is stark.",
+        text: '<span class="speaker">(NARRADOR)</span>Com a noite, vocês se preparam para descer aos esgotos em busca do Santuário das Sombras. A entrada fica em um dos becos mais perigosos da cidade.',
+        choices: [
+            { text: 'Ir com força total, todos juntos.', effects: { goto: 'chap5_allIn' } },
+            { text: 'Enviar Lyra para batedora. É o seu território.', condition: () => state.flags.lyra_ally, effects: { relations: { Lyra: {trust: 1} }, goto: 'chap5_lyraScout' } },
+            { text: 'Procurar uma entrada alternativa e mais segura.', effects: { goto: 'chap5_altEntrance' } }
+        ]
+    },
+    chap5_allIn: {
+        image_prompt: "Inside a dark sewer tunnel, the adventurers are ambushed by cloaked figures with glowing daggers, members of the Shadow Cult.",
+        text: '<span class="speaker">(NARRADOR)</span>Os túneis fétidos são um labirinto. De repente, figuras encapuzadas surgem das sombras, suas adagas brilhando com uma energia maligna. Uma emboscada!',
+        choices: [
+            { text: 'Lutar para abrir caminho.', effects: { goto: 'chap5_fight' } },
+            { text: 'Criar uma distração com sua magia e recuar.', effects: { goto: 'chap5_retreat' } }
+        ]
+    },
+    // ... more scenes for chapter 5 ...
+
+    game_over: {
+        title: "FIM DE JOGO",
+        image_prompt: 'A sun rises over the kingdom of Valdora, now either at peace or in ruins, depending on the player\'s choices. A melancholy yet hopeful image.',
+        text: '<span class="speaker">(NARRADOR)</span>Sua jornada chegou ao fim. As escolhas que você fez selaram o seu destino e o de Valdora. Obrigado por jogar.',
+        choices: [ { text: 'Jogar Novamente', postAction: 'resetAll' } ]
+    },
+    
+    dynamic_scene: { isDynamic: true },
+};
+
+// ---------- SCENE RENDERING ----------
+async function showScene(key) {
+    const scene = story[key];
+    if (!scene) {
+        console.error('Cena não encontrada: ' + key);
+        return generateAndDisplayDynamicScene();
+    }
+    
+    if (scene.isDynamic) {
+        return generateAndDisplayDynamicScene();
+    }
+
+    ui.choices.innerHTML = '';
+    ui.textBalloon.style.visibility = 'hidden';
+    
+    await generateSceneImage(scene.image_prompt);
+    renderSceneContent(scene);
+
+    state.currentScene = key;
+    const historyText = (scene.title ? `--- ${scene.title} ---\n` : '') + scene.text;
+    state.history.push({ role: "model", parts: [{ text: historyText }] });
+    saveState();
+    renderStatus();
+}
+
+function renderSceneContent(sceneData) {
+    ui.storyLoader.style.display = 'none';
+    ui.textBalloon.style.visibility = 'visible';
+    ui.gameText.innerHTML = sceneData.text;
+    ui.choices.innerHTML = '';
+
+    if (sceneData.choices && Array.isArray(sceneData.choices)) {
+        sceneData.choices.forEach((choice) => {
+            if (choice.condition && !choice.condition()) {
+                return;
+            }
+            const btn = document.createElement('button');
+            btn.className = 'choice-button';
+            btn.innerText = choice.text;
+            btn.addEventListener('click', () => {
+                state.history.push({ role: "user", parts: [{ text: `Minha escolha: ${choice.text}` }] });
+                if (choice.effects) updateState(choice.effects);
+                if (choice.postAction) {
+                    if (choice.postAction === 'resetAll') {
+                        showConfirmation('Começar uma nova aventura do zero?', () => {
+                            localStorage.removeItem('valdora_epic_state');
+                            location.reload();
+                        });
+                    }
+                } else {
+                    const nextScene = (choice.effects && choice.effects.goto) || 'dynamic_scene';
+                    showScene(nextScene);
+                }
+            });
+            ui.choices.appendChild(btn);
+        });
+    } else {
+         console.error("Scene data is missing or has invalid choices:", sceneData);
+         const btn = document.createElement('button');
+         btn.className = 'choice-button';
+         btn.innerText = 'Continuar...';
+         btn.onclick = () => showScene('dynamic_scene');
+         ui.choices.appendChild(btn);
+    }
+}
+
+async function generateAndDisplayDynamicScene() {
+    ui.textBalloon.style.visibility = 'visible';
+    ui.gameText.innerHTML = '<span class="speaker">(MESTRE DO JOGO)</span>O destino está sendo escrito...';
+    ui.storyLoader.style.display = 'block';
+    try {
+        const dynamicContent = await generateDynamicContent();
+        if (!dynamicContent || !dynamicContent.image_prompt) {
+            throw new Error("Conteúdo dinâmico inválido recebido da API.");
+        }
+        await generateSceneImage(dynamicContent.image_prompt);
+        renderSceneContent(dynamicContent);
+    } catch (error) {
+        console.error("Erro ao gerar conteúdo dinâmico:", error);
+        ui.gameText.innerHTML = `<span class="speaker">(ERRO)</span>A conexão com as forças cósmicas falhou. Tente novamente. <br><br><small>${error.message}</small>`;
+        ui.storyLoader.style.display = 'none';
+        const btn = document.createElement('button');
+        btn.className = 'choice-button';
+        btn.innerText = 'Tentar Novamente';
+        btn.onclick = () => showScene('dynamic_scene');
+        ui.choices.innerHTML = '';
+        ui.choices.appendChild(btn);
+    }
+}
+
+
+// ---------- API CALLS ----------
+async function generateSceneImage(prompt) {
+    ui.imageLoader.style.opacity = '1';
+    ui.imageLoader.style.display = 'flex';
+    try {
+        const response = await fetch(IMAGE_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                instances: [{ "prompt": `${prompt}, dark fantasy art, detailed, epic, cinematic lighting, semi-realistic anime style` }],
+                parameters: { "sampleCount": 1 }
+            })
+        });
+        if (!response.ok) throw new Error(`Image API Error: ${response.status} - ${await response.text()}`);
+        const result = await response.json();
+        if (result.predictions && result.predictions[0] && result.predictions[0].bytesBase64Encoded) {
+            ui.gameContainer.style.backgroundImage = `url(data:image/png;base64,${result.predictions[0].bytesBase64Encoded})`;
+        } else {
+            console.warn("Image generation did not return image data. Possibly due to safety filters.", result);
+            ui.gameContainer.style.backgroundImage = 'none'; // Fallback to no image
+        }
+    } catch (error) {
+        console.error("Image generation error:", error);
+        ui.gameContainer.style.backgroundImage = 'none';
+    } finally {
+        ui.imageLoader.style.opacity = '0';
+        setTimeout(() => { ui.imageLoader.style.display = 'none'; }, 500);
+    }
+}
+
+async function generateDynamicContent() {
+    const context = `
+        Você é o mestre de um jogo de RPG de texto de fantasia medieval sombria chamado "Valdora: Edição Épica".
+        A personagem principal é Suzanne. A história pré-definida acabou. Continue a aventura.
+        Estado atual do jogo:
+        - Moralidade: ${state.morality}
+        - Relações: ${JSON.stringify(state.relations)}
+        - Eventos Chave (Flags): ${JSON.stringify(state.flags)}
+        - Histórico Recente: ${state.history.slice(-6).map(h => h.parts[0].text).join('\n')}
+
+        Sua tarefa é criar a próxima cena. Seja criativo, continue a trama e reaja às escolhas do jogador.
+        1.  **Narrativa**: Escreva uma narrativa imersiva (3-5 frases). Introduza novos desafios, diálogos ou dilemas. O texto deve estar dentro de um <span class='speaker'>(NARRADOR)</span> ou outro personagem.
+        2.  **Prompt de Imagem**: Crie um prompt descritivo e atmosférico para um gerador de imagens que capture a essência da cena.
+        3.  **Escolhas**: Forneça 3-4 escolhas impactantes. As escolhas devem ter consequências claras (mudanças de moralidade, relações, ou flags) e um campo "goto".
+
+        Responda APENAS com um objeto JSON válido.
+    `;
+    
+    const payload = {
+        contents: [{ parts: [{ text: context }] }],
+        generationConfig: { 
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: "OBJECT",
+                properties: {
+                    text: { type: "STRING" },
+                    image_prompt: { type: "STRING" },
+                    choices: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                text: { type: "STRING" },
+                                effects: { type: "OBJECT" }
+                            },
+                             required: ["text", "effects"]
+                        }
+                    }
+                },
+                required: ["text", "image_prompt", "choices"]
+            }
+        }
+    };
+
+    const response = await fetch(TEXT_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) throw new Error(`API Error: ${await response.text()}`);
+    const data = await response.json();
+    
+    if (!data.candidates || !data.candidates[0].content.parts[0].text) {
+        throw new Error("Resposta inválida da API de texto.");
+    }
+    
+    const parsedData = JSON.parse(data.candidates[0].content.parts[0].text);
+    parsedData.isDynamic = true;
+    return parsedData;
+}
+
+async function generateJournalEntry() {
+    const journalText = document.getElementById('journal-text');
+    journalText.innerHTML = '<div class="loader" style="margin: 20px auto;"></div>';
+
+    const context = `
+        Você é Suzanne, a protagonista de "Valdora". Escreva uma entrada de diário em primeira pessoa.
+        Seja introspectiva, refletindo sobre os eventos recentes, suas emoções, medos, e seus sentimentos sobre as pessoas que conheceu.
+        - Moralidade atual: ${state.morality}
+        - Relações: ${JSON.stringify(state.relations)}
+        - Eventos recentes: ${state.history.slice(-10).map(h => h.parts[0].text).join('\n')}
+        Escreva uma entrada de diário concisa, pessoal e profunda. Comece com "Querido diário,".
+    `;
+
+    try {
+        const response = await fetch(TEXT_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: context }] }] })
+        });
+        if (!response.ok) throw new Error(`Journal API Error: ${response.status}`);
+        const result = await response.json();
+        const entry = result.candidates[0].content.parts[0].text;
+        journalText.innerHTML = `<h3>Diário de Suzanne</h3><p>${entry.replace(/\n/g, '<br>')}</p>`;
+    } catch (error) {
+        console.error("Erro ao gerar diário:", error);
+        journalText.innerHTML = '<h3>Diário de Suzanne</h3><p>Minha mente está turva...</p>';
+    }
+}
+
+async function getLoreAnswer(topic) {
+    const loreAnswer = document.getElementById('lore-answer');
+    loreAnswer.innerHTML = '<div class="loader" style="margin: 20px auto;"></div>';
+
+    const context = `
+        Você é o Mestre do Jogo de "Valdora". O jogador perguntou sobre "${topic}".
+        Com base no histórico da história, forneça uma resposta concisa e em tom de mestre de jogo.
+        Histórico: ${state.history.slice(-10).map(h => h.parts[0].text).join('\n')}
+        Responda em 2-4 frases.
+    `;
+    try {
+        const response = await fetch(TEXT_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: context }] }] })
+        });
+        if (!response.ok) throw new Error(`Lore API Error: ${response.status}`);
+        const result = await response.json();
+        const answer = result.candidates[0].content.parts[0].text;
+        loreAnswer.innerHTML = `<p>${answer.replace(/\n/g, '<br>')}</p>`;
+    } catch (error) {
+        console.error("Erro ao obter resposta do lore:", error);
+        loreAnswer.innerHTML = '<p>As estrelas não estão alinhadas para responder a isso agora.</p>';
+    }
+}
+
+async function analyzeSituation() {
+    const loreAnswer = document.getElementById('lore-answer');
+    const loreModal = document.getElementById('lore-modal');
+    loreModal.style.display = 'flex';
+    loreAnswer.innerHTML = '<div class="loader" style="margin: 20px auto;"></div>';
+
+    const context = `
+        Você é a voz interior de Suzanne, a protagonista de "Valdora". Analise a situação atual e dê um conselho, uma reflexão ou uma observação tática.
+        - Cena Atual: ${state.currentScene}
+        - Texto da Cena: ${story[state.currentScene].text}
+        - Moralidade: ${state.morality}
+        - Relações: ${JSON.stringify(state.relations)}
+        - Histórico Recente: ${state.history.slice(-5).map(h => h.parts[0].text).join('\n')}
+        Seja concisa e introspectiva. Fale como se fosse um pensamento de Suzanne.
+    `;
+
+    try {
+        const response = await fetch(TEXT_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: context }] }] })
+        });
+        if (!response.ok) throw new Error(`Analyze API Error: ${response.status}`);
+        const result = await response.json();
+        const analysis = result.candidates[0].content.parts[0].text;
+        loreAnswer.innerHTML = `<h3>Análise da Situação</h3><p><i>${analysis.replace(/\n/g, '<br>')}</i></p>`;
+    } catch (error) {
+        console.error("Erro ao analisar situação:", error);
+        loreAnswer.innerHTML = '<h3>Análise da Situação</h3><p>Minha mente está confusa, não consigo pensar direito agora.</p>';
+    }
+}
+
+
+const characterVoices = {
+    'NARRADOR': 'Charon', 'GUARDA': 'Orus', 'ANCIÃ': 'Gacrux',
+    'KAEL': 'Kore', 'ORÁCULO': 'Zephyr', 'PRÍNCIPE ALARIC': 'Puck',
+    'MIRA': 'Schedar', 'LYRA': 'Leda', 'DEFAULT': 'Charon'
+};
+
+function base64ToArrayBuffer(base64) {
+    const binaryString = window.atob(base64);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+    }
+    return bytes.buffer;
+}
+
+function pcmToWav(pcmData, numChannels, sampleRate) {
+    const buffer = new ArrayBuffer(44 + pcmData.length * 2);
+    const view = new DataView(buffer);
+    const writeString = (view, offset, string) => {
+        for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i));
+        }
+    };
+    const blockAlign = numChannels * 2;
+    const byteRate = sampleRate * blockAlign;
+
+    writeString(view, 0, 'RIFF');
+    view.setUint32(4, 36 + pcmData.length * 2, true);
+    writeString(view, 8, 'WAVE');
+    writeString(view, 12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true);
+    writeString(view, 36, 'data');
+    view.setUint32(40, pcmData.length * 2, true);
+
+    for (let i = 0; i < pcmData.length; i++) {
+        view.setInt16(44 + i * 2, pcmData[i], true);
+    }
+    return new Blob([view], { type: 'audio/wav' });
+}
+
+
+async function generateSpeech(htmlText) {
+    ui.btnTts.classList.add('loading');
+    ui.ttsAudio.pause();
+    ui.ttsAudio.src = '';
+
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = htmlText;
+    const fullText = tempDiv.innerText;
+
+    let speaker = 'DEFAULT';
+    let cleanText = fullText;
+
+    const speakerMatch = fullText.match(/^\(([^)]+)\)/);
+    if (speakerMatch && speakerMatch[1]) {
+        const speakerName = speakerMatch[1].toUpperCase().replace('PRÍNCIPE ', '');
+        if (characterVoices[speakerName]) speaker = speakerName;
+        cleanText = fullText.replace(speakerMatch[0], '').trim();
+    }
+
+    const voiceName = characterVoices[speaker] || characterVoices['DEFAULT'];
+    let promptText = `Leia o seguinte texto de forma dramática e narrativa: "${cleanText}"`;
+    if (speaker === 'ORÁCULO') promptText = `Diga de forma mística e etérea, com um leve eco: "${cleanText}"`;
+    
+    const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+        },
+        model: "gemini-2.5-flash-preview-tts"
+    };
+
+    try {
+        const response = await fetch(TTS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error(`TTS API Error: ${response.status} - ${await response.text()}`);
+        const result = await response.json();
+        const part = result?.candidates?.[0]?.content?.parts?.[0];
+        const audioData = part?.inlineData?.data;
+        const mimeType = part?.inlineData?.mimeType;
+
+        if (audioData && mimeType && mimeType.startsWith("audio/")) {
+            const sampleRate = parseInt(mimeType.match(/rate=(\d+)/)[1], 10);
+            const pcmBuffer = base64ToArrayBuffer(audioData);
+            const pcm16 = new Int16Array(pcmBuffer);
+            const wavBlob = pcmToWav(pcm16, 1, sampleRate);
+            const audioUrl = URL.createObjectURL(wavBlob);
+            ui.ttsAudio.src = audioUrl;
+            ui.ttsAudio.play();
+        } else {
+            throw new Error("Dados de áudio inválidos recebidos.");
+        }
+    } catch (error) {
+        console.error("Audio generation error:", error);
+    } finally {
+        ui.btnTts.classList.remove('loading');
+    }
+}
+
+async function openLoreModal() {
+    const loreModal = document.getElementById('lore-modal');
+    const loreKeywords = document.getElementById('lore-keywords');
+    const loreAnswer = document.getElementById('lore-answer');
+    
+    loreModal.style.display = 'flex';
+    loreAnswer.innerHTML = '<p>Aguardando sua pergunta...</p>';
+    loreKeywords.innerHTML = '<div class="loader" style="margin: 20px auto;"></div>';
+
+    const context = `
+        Você é o Mestre do Jogo de "Valdora". Baseado na cena atual, gere 3 perguntas intrigantes que um jogador poderia fazer para entender melhor o mundo.
+        Texto da Cena: ${ui.gameText.innerText}
+        Responda APENAS com um objeto JSON contendo uma lista de strings. Exemplo: { "questions": ["Pergunta 1?", "Pergunta 2?", "Pergunta 3?"] }
+    `;
+
+    try {
+        const payload = {
+            contents: [{ parts: [{ text: context }] }],
+            generationConfig: { responseMimeType: "application/json" }
+        };
+        const response = await fetch(TEXT_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error(`Lore Questions API Error: ${response.status}`);
+        const result = await response.json();
+        const parsedData = JSON.parse(result.candidates[0].content.parts[0].text);
+        
+        loreKeywords.innerHTML = '';
+        if (parsedData.questions && parsedData.questions.length > 0) {
+            parsedData.questions.forEach(q => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-button';
+                btn.innerText = q;
+                btn.onclick = () => getLoreAnswer(q);
+                loreKeywords.appendChild(btn);
+            });
+        } else {
+            loreKeywords.innerHTML = '<p>Nenhum tópico-chave detectado nesta cena.</p>';
+        }
+    } catch (error) {
+        console.error("Erro ao gerar perguntas do lore:", error);
+        loreKeywords.innerHTML = '<p>Não foi possível gerar tópicos. Faça sua própria pergunta.</p>';
+    }
+}
+
+// ---------- INITIALIZATION ----------
+window.addEventListener('load', () => {
+    state = loadState();
+    renderStatus();
+});
+</script>
+</body>
+</html>
